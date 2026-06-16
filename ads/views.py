@@ -1,11 +1,12 @@
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import viewsets
 from rest_framework.filters import SearchFilter
-from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
+from rest_framework.permissions import IsAuthenticated, AllowAny
 
 from ads.models import Ad, Review
 from ads.paginators import AdPagination
 from ads.serializers import AdDetailSerializer, AdSerializer, ReviewSerializer
+from ads.permissions import IsOwnerOrAdmin
 
 
 class AdViewSet(viewsets.ModelViewSet):
@@ -22,10 +23,12 @@ class AdViewSet(viewsets.ModelViewSet):
         return AdSerializer
 
     def get_permissions(self):
-        if self.action in ("list", "retrieve"):
-            permission_classes = (IsAuthenticatedOrReadOnly,)
-        else:
+        if self.action == "list":
+            permission_classes = (AllowAny,)
+        elif self.action in ("retrieve", "create"):
             permission_classes = (IsAuthenticated,)
+        else:
+            permission_classes = (IsAuthenticated, IsOwnerOrAdmin)
         return [permission() for permission in permission_classes]
 
     def perform_create(self, serializer):
@@ -43,3 +46,10 @@ class ReviewViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(author=self.request.user, ad_id=self.kwargs["ad_pk"])
+
+    def get_permissions(self):
+        if self.action in ("list", "retrieve", "create"):
+            permission_classes = (IsAuthenticated,)
+        else:
+            permission_classes = (IsAuthenticated, IsOwnerOrAdmin)
+        return [permission() for permission in permission_classes]
